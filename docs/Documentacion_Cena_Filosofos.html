@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>El Problema de la Cena de los Filósofos</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 20mm 18mm 20mm 18mm;
+    }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #1e293b;
+      line-height: 1.55;
+      font-size: 10.5pt;
+      margin: 0;
+      padding: 0;
+    }
+    .cover {
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 245mm;
+      border-left: 8px solid #0f2942;
+      padding-left: 28px;
+    }
+    .cover .tag {
+      color: #0284c7;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-size: 10pt;
+      margin-bottom: 12px;
+    }
+    .cover h1 {
+      font-size: 28pt;
+      color: #0f2942;
+      margin: 0 0 14px 0;
+      line-height: 1.2;
+    }
+    .cover .subtitle {
+      font-size: 13pt;
+      color: #475569;
+      margin-bottom: 36px;
+    }
+    .cover .meta {
+      margin-top: 40px;
+      font-size: 10.5pt;
+      color: #334155;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 16px;
+    }
+    h2 {
+      color: #0f2942;
+      border-bottom: 2px solid #0284c7;
+      padding-bottom: 4px;
+      margin-top: 22px;
+      font-size: 14pt;
+      page-break-after: avoid;
+    }
+    h3 {
+      color: #0369a1;
+      margin-top: 14px;
+      font-size: 11.5pt;
+      page-break-after: avoid;
+    }
+    p, li {
+      text-align: justify;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px 14px;
+      border-radius: 6px;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 8.8pt;
+      line-height: 1.4;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      page-break-inside: avoid;
+    }
+    code {
+      font-family: "Consolas", "Courier New", monospace;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 9.5pt;
+      color: #0f172a;
+    }
+    .diagram-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px;
+      background: #f8fafc;
+      margin: 14px 0;
+      text-align: center;
+      page-break-inside: avoid;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 10px;
+      text-align: left;
+    }
+    th {
+      background: #0f2942;
+      color: #ffffff;
+    }
+    .callout {
+      background: #eff6ff;
+      border-left: 4px solid #0284c7;
+      padding: 10px 14px;
+      margin: 12px 0;
+      border-radius: 0 6px 6px 0;
+      page-break-inside: avoid;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. PORTADA -->
+  <section class="cover">
+    <div class="tag">Programación Multihilo en Java · java.util.concurrent.Semaphore</div>
+    <h1>El Problema de la Cena de los Filósofos</h1>
+    <div class="subtitle">
+      Diseño, implementación concurrente libre de interbloqueo e inanición, y verificación experimental mediante semáforos binarios justos.
+    </div>
+    <div class="meta">
+      <p><strong>Tema:</strong> Tema 7 — Programación multihilo: Semaphore</p>
+      <p><strong>Lenguaje y plataforma:</strong> Java SE (JDK 26.0.1)</p>
+      <p><strong>Paquete:</strong> <code>filosofos</code> (<code>Filosofo.java</code>, <code>Principal.java</code>, <code>VerificacionConcurrenciaTest.java</code>)</p>
+    </div>
+  </section>
+
+  <!-- 2. INTRODUCCIÓN -->
+  <h2>2. Introducción</h2>
+  <h3>Descripción breve del problema</h3>
+  <p>
+    El problema de la cena de los filósofos (formulado por Edsger Dijkstra en 1965) plantea un escenario clásico de sincronización en sistemas concurrentes: cinco filósofos se sientan alrededor de una mesa circular con un plato de arroz frente a cada uno y cinco palillos compartidos situados entre ellos (uno a la izquierda de cada comensal). Cada filósofo alterna indefinidamente entre dos actividades: <strong>pensar</strong> y <strong>comer</strong>. Para poder comer necesita sujetar simultáneamente dos palillos: el de su izquierda y el de su derecha.
+  </p>
+  <p>
+    Su importancia en el estudio de la concurrencia radica en que ilustra de forma concisa los peligros de compartir recursos exclusivos entre múltiples hilos de ejecución: condiciones de carrera, pérdida de exclusión mutua, interbloqueos (<em>deadlocks</em>) y bloqueos por inanición (<em>starvation</em>).
+  </p>
+
+  <h3>Objetivo de la implementación</h3>
+  <p>
+    El objetivo de este proyecto es desarrollar una solución en Java utilizando la clase <code>java.util.concurrent.Semaphore</code> que garantice de forma estricta la <strong>exclusión mutua</strong> sobre los palillos compartidos y evite tanto el <strong>interbloqueo</strong> como la <strong>inanición</strong> de cualquiera de los cinco filósofos.
+  </p>
+
+  <!-- 3. ANÁLISIS DEL PROBLEMA -->
+  <h2>3. Análisis del Problema</h2>
+  <h3>Descripción de los componentes</h3>
+  <ul>
+    <li><strong>Filósofos (Hilos independientes):</strong> Cada uno de los cinco filósofos se modela mediante una instancia de la clase <code>Filosofo</code> (que implementa <code>Runnable</code>) ejecutada en su propio <code>Thread</code> independiente (<code>Filosofo-1</code> a <code>Filosofo-5</code>).</li>
+    <li><strong>Palillos (Recursos compartidos):</strong> Cada palillo es un recurso no compartible simultáneamente entre dos vecinos, modelado mediante un semáforo binario <code>Semaphore(1, true)</code>. El filósofo <code>i</code> (0..4) utiliza su palillo izquierdo <code>i</code> y su palillo derecho <code>(i - 1 + 5) % 5</code>.</li>
+  </ul>
+
+  <h3>Desafíos de concurrencia</h3>
+  <ul>
+    <li><strong>Exclusión mutua:</strong> Dos filósofos adyacentes nunca pueden usar el mismo palillo ni comer al mismo tiempo.</li>
+    <li><strong>Interbloqueo (Deadlock):</strong> Si los cinco filósofos toman simultáneamente su palillo izquierdo y esperan el derecho, se produce una espera circular y ninguno avanza jamás.</li>
+    <li><strong>Inanición (Starvation):</strong> Incluso sin interbloqueo global, un filósofo lento o con mala suerte en la planificación podría quedar esperando indefinidamente si sus vecinos se relevan continuamente en el uso de los palillos adyacentes.</li>
+  </ul>
+
+  <!-- 4. DISEÑO DE LA SOLUCIÓN -->
+  <h2>4. Diseño de la Solución</h2>
+  <h3>Diagrama de clases</h3>
+  <div class="diagram-box">
+    <svg width="640" height="300" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+      <!-- Runnable interface -->
+      <rect x="20" y="20" width="165" height="72" rx="6" fill="#ffffff" stroke="#0369a1" stroke-width="1.5"/>
+      <rect x="20" y="20" width="165" height="24" rx="6" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+      <text x="102" y="36" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">&laquo;interface&raquo; Runnable</text>
+      <text x="30" y="65" font-size="10" fill="#334155">+ run() : void</text>
+
+      <!-- Principal -->
+      <rect x="435" y="20" width="185" height="92" rx="6" fill="#ffffff" stroke="#0f2942" stroke-width="1.5"/>
+      <rect x="435" y="20" width="185" height="24" rx="6" fill="#0f2942"/>
+      <text x="527" y="36" font-size="11" font-weight="bold" text-anchor="middle" fill="#ffffff">Principal</text>
+      <text x="445" y="60" font-size="9.5" fill="#334155">+ NUM_FILOSOFOS = 5</text>
+      <text x="445" y="75" font-size="9.5" fill="#334155">+ COMIDAS_POR_DEFECTO = 5</text>
+      <text x="445" y="95" font-size="9.5" fill="#334155">+ main(args : String[]) : void</text>
+
+      <!-- Filosofo -->
+      <rect x="20" y="135" width="290" height="145" rx="6" fill="#ffffff" stroke="#0f2942" stroke-width="1.5"/>
+      <rect x="20" y="135" width="290" height="24" rx="6" fill="#0f2942"/>
+      <text x="165" y="151" font-size="11" font-weight="bold" text-anchor="middle" fill="#ffffff">Filosofo</text>
+      <text x="30" y="175" font-size="9.5" fill="#334155">- id, numero, palilloIzquierdo, palilloDerecho : int</text>
+      <text x="30" y="190" font-size="9.5" fill="#334155">- palillos : Semaphore[]</text>
+      <text x="30" y="205" font-size="9.5" fill="#334155">- comidasRealizadas : AtomicInteger</text>
+      <line x1="20" y1="215" x2="310" y2="215" stroke="#cbd5e1"/>
+      <text x="30" y="232" font-size="9.5" fill="#334155">+ run() : void</text>
+      <text x="30" y="247" font-size="9.5" fill="#334155">- pensar() : void / - intentarComer() : void</text>
+      <text x="30" y="262" font-size="9.5" fill="#334155">- comer() : void / + getComidasRealizadas() : int</text>
+
+      <!-- Semaphore -->
+      <rect x="415" y="155" width="205" height="105" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+      <rect x="415" y="155" width="205" height="24" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+      <text x="517" y="171" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">Semaphore (java.util.concurrent)</text>
+      <text x="425" y="198" font-size="9.5" fill="#334155">+ Semaphore(permits: 1, fair: true)</text>
+      <text x="425" y="216" font-size="9.5" fill="#334155">+ acquire() : void</text>
+      <text x="425" y="234" font-size="9.5" fill="#334155">+ release() : void</text>
+
+      <!-- Arrows -->
+      <line x1="102" y1="135" x2="102" y2="95" stroke="#0369a1" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <polygon points="102,92 97,100 107,100" fill="#ffffff" stroke="#0369a1" stroke-width="1.5"/>
+
+      <line x1="435" y1="80" x2="310" y2="160" stroke="#0f2942" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <text x="348" y="112" font-size="9" fill="#475569">lanza 5 hilos</text>
+
+      <line x1="527" y1="112" x2="527" y2="155" stroke="#0f2942" stroke-width="1.5"/>
+      <text x="534" y="138" font-size="9" fill="#475569">crea 5</text>
+
+      <line x1="310" y1="208" x2="415" y2="208" stroke="#0f2942" stroke-width="1.5"/>
+      <text x="323" y="200" font-size="9" fill="#475569">adquiere / libera 2</text>
+    </svg>
+  </div>
+
+  <h3>Explicación de los Semáforos</h3>
+  <p>
+    En <code>Principal</code> se crea un array de cinco objetos <code>Semaphore</code>, uno por palillo, instanciados mediante <code>new Semaphore(1, true)</code>. El primer parámetro (<code>1</code>) garantiza que solo un filósofo pueda sostener cada palillo en un instante dado. El segundo parámetro (<code>true</code>) habilita la política justa (<em>fairness</em>), manteniendo una cola FIFO de hilos en espera por cada palillo.
+  </p>
+
+  <!-- 5. IMPLEMENTACIÓN -->
+  <h2>5. Implementación</h2>
+  <h3>Método <code>run()</code> de la clase <code>Filosofo</code></h3>
+  <p>
+    Cada filósofo alterna de forma ordenada entre pensar e intentar comer hasta completar el número de comidas configurado (o indefinidamente si se ejecuta en modo continuo hasta recibir una interrupción):
+  </p>
+<pre>
+@Override
+public void run() {
+    try {
+        while (!Thread.currentThread().isInterrupted()
+                &amp;&amp; (maxComidas &lt;= 0 || comidasRealizadas.get() &lt; maxComidas)) {
+            pensar();
+            intentarComer();
+        }
+    } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+    }
+}
+</pre>
+
+  <h3>Sincronización con Semáforos y liberación segura</h3>
+  <p>
+    Dentro de <code>intentarComer()</code>, el filósofo determina primero el índice mínimo y máximo entre su palillo izquierdo y derecho. A continuación adquiere ambos permisos mediante bloques <code>try / finally</code> anidados. De este modo, incluso si el hilo es interrumpido entre la primera y la segunda adquisición, o durante la comida, los permisos adquiridos siempre se liberan en orden inverso:
+  </p>
+<pre>
+int primerPalillo = Math.min(palilloIzquierdo, palilloDerecho);
+int segundoPalillo = Math.max(palilloIzquierdo, palilloDerecho);
+
+palillos[primerPalillo].acquire();
+try {
+    palillos[segundoPalillo].acquire();
+    try {
+        comer();
+    } finally {
+        palillos[segundoPalillo].release();
+    }
+} finally {
+    palillos[primerPalillo].release();
+}
+</pre>
+
+  <!-- 6. PREVENCIÓN DE INTERBLOQUEO E INANICIÓN -->
+  <h2>6. Prevención de Interbloqueo e Inanición</h2>
+  <div class="callout">
+    <strong>Ordenación jerárquica de recursos (sin espera circular):</strong>
+    Cada filósofo adquiere siempre primero el palillo de menor índice y luego el de mayor índice:
+    Filósofo 1 &rarr; (0, 4), Filósofo 2 &rarr; (0, 1), Filósofo 3 &rarr; (1, 2), Filósofo 4 &rarr; (2, 3), Filósofo 5 &rarr; (3, 4).
+    Al imponer un orden total estricto sobre los semáforos (<code>0 &lt; 1 &lt; 2 &lt; 3 &lt; 4</code>), el grafo de espera es acíclico y el interbloqueo es matemáticamente imposible.
+  </div>
+  <p>
+    <strong>Prevención de la inanición:</strong> Gracias a que los cinco semáforos son justos (<code>new Semaphore(1, true)</code>), cada palillo atiende las peticiones en estricto orden de llegada (FIFO). Como ningún hilo que posea el palillo 4 espera por otro recurso, lo libera en tiempo finito; por inducción descendente (4 &rarr; 3 &rarr; 2 &rarr; 1 &rarr; 0), cualquier espera sobre un palillo está estrictamente acotada y todo filósofo consigue comer eventualmente.
+  </p>
+
+  <!-- 7. RESULTADOS DE LA EJECUCIÓN -->
+  <h2>7. Resultados de la Ejecución</h2>
+  <p>Fragmento real de la salida obtenida al ejecutar <code>java -cp out filosofos.Principal</code> (5 comidas por filósofo):</p>
+<pre>
+=== INICIO DE LA CENA DE LOS FILOSOFOS ===
+Modo demostracion: 5 comidas por filosofo.
+
+Filosofo 2 esta pensando
+Filosofo 4 esta pensando
+Filosofo 1 esta pensando
+Filosofo 3 esta pensando
+Filosofo 5 esta pensando
+Filosofo 1 esta hambriento (intentando comer)
+Filosofo 1 esta comiendo
+Filosofo 2 esta hambriento (intentando comer)
+Filosofo 4 esta hambriento (intentando comer)
+Filosofo 4 esta comiendo
+Filosofo 3 esta hambriento (intentando comer)
+Filosofo 5 esta hambriento (intentando comer)
+Filosofo 1 ha terminado de comer, palillos libres: 1, 5
+Filosofo 1 esta pensando
+Filosofo 4 ha terminado de comer, palillos libres: 4, 3
+Filosofo 3 esta comiendo
+Filosofo 5 esta comiendo
+...
+=== RESUMEN FINAL DE LA CENA ===
+Filosofo 1 ha comido 5 veces.
+Filosofo 2 ha comido 5 veces.
+Filosofo 3 ha comido 5 veces.
+Filosofo 4 ha comido 5 veces.
+Filosofo 5 ha comido 5 veces.
+=== TODOS LOS FILOSOFOS FINALIZARON SIN INTERBLOQUEO NI INANICION ===
+</pre>
+
+  <h3>Análisis de la salida y pruebas automatizadas</h3>
+  <p>
+    Se observa que los filósofos no adyacentes comen en paralelo (por ejemplo, Filósofo 1 y Filósofo 4; o Filósofo 3 y Filósofo 5), mientras sus vecinos esperan en estado hambriento hasta que los palillos correspondientes quedan libres. Adicionalmente, la clase <code>VerificacionConcurrenciaTest</code> valida mediante pruebas de estrés (500 comidas por filósofo con contención máxima, velocidades asimétricas e interrupción controlada) que nunca comen dos filósofos adyacentes simultáneamente y que no quedan permisos sin liberar.
+  </p>
+
+  <!-- 8. CONCLUSIONES -->
+  <h2>8. Conclusiones</h2>
+  <h3>Lecciones aprendidas</h3>
+  <p>
+    La programación concurrente exige diseñar explícitamente tanto la seguridad (<em>safety</em>: exclusión mutua y ausencia de interbloqueos mediante jerarquía de recursos y bloques <code>finally</code>) como la vivacidad (<em>liveness</em>: ausencia de inanición mediante semáforos justos FIFO).
+  </p>
+  <h3>Posibles mejoras</h3>
+  <ul>
+    <li>Parametrizar dinámicamente el número de filósofos <code>N</code> y los tiempos de simulación desde archivo de configuración o argumentos.</li>
+    <li>Añadir métricas por filósofo (tiempo medio de espera en estado hambriento) o una visualización gráfica en tiempo real de los estados de la mesa.</li>
+  </ul>
+
+</body>
+</html>
